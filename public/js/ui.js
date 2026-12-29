@@ -1,9 +1,9 @@
 // Shared UI furniture: header, footer, scene card, model card, toasts, skeletons,
 // age gate and the command palette.
 
-import { h, fmtDur, money } from '../dom.js';
-import { store } from '../store.js';
-import { api } from '../api.js';
+import { h, fmtDur, money } from './dom.js';
+import { store } from './store.js';
+import { api } from './api.js';
 
 export function toast(message) {
   const host = document.getElementById('toasts');
