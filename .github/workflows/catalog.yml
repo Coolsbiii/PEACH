@@ -1,0 +1,64 @@
+name: catalog
+
+# Walks the roster from its cursor over the free hosts, merges what it finds
+# into data/scenes.json, probes streams, then commits data/ only.
+on:
+  schedule:
+    - cron: "23 */8 * * *"
+  workflow_dispatch:
+    inputs:
+      budget:
+        description: "crawl budget in seconds"
+        default: "1020"
+  push:
+    branches: [main]
+    paths:
+      - "tools/**"
+      - ".github/workflows/catalog.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install python deps
+        run: python3 -m pip install --quiet -r tools/requirements.txt
+
+      - name: Crawl and verify
+        env:
+          PEACH_BUDGET_S: ${{ github.event.inputs.budget || '1020' }}
+        run: python3 tools/run_all.py
+
+      - name: Schema check
+        run: python3 tools/check_data.py
+
+      - name: Smoke the server
+        run: bash scripts/smoke.sh
+
+      - name: Commit data
+        run: |
+          git config user.name "catalog-bot"
+          git config user.email "catalog-bot@users.noreply.github.com"
+          for attempt in 1 2 3; do
+            git fetch origin main || true
+            git reset --mixed origin/main
+            git add data/
+            if git diff --cached --quiet; then echo "no data change"; exit 0; fi
+            git commit -m "chore(data): refresh PEACH catalogue ($(date -u +%Y-%m-%dT%H:%MZ))"
+            git push && exit 0
+            sleep 3
+          done
+          echo "catalogue push failed after 3 attempts"; exit 1

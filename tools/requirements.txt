@@ -1,0 +1,2 @@
+# Stdlib only: the crawler runs on python 3.12 with no pip packages.
+# Pinned here so CI installs nothing unexpected if a helper is ever added.

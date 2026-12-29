@@ -1,0 +1,15 @@
+{
+  "name": "PEACH — thick is the point",
+  "short_name": "PEACH",
+  "description": "The internet's definitive big-ass tube. Every scene full length. Every star 18+.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#FFF3E4",
+  "theme_color": "#FFF3E4",
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}

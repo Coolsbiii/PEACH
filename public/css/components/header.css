@@ -1,0 +1,26 @@
+/* Sticky cream header: wordmark, nav, search, favourites count, ⌘K hint. */
+.header {
+  position: sticky; top: 0; z-index: 60;
+  background: var(--bg); border-bottom: 2px solid transparent;
+  transition: border-color 160ms ease;
+}
+.header--stuck { border-bottom-color: var(--ink); }
+.header__inner { display: flex; align-items: center; gap: var(--s4); padding: var(--s3) var(--s4); max-width: var(--maxw); margin: 0 auto; }
+.wordmark { font-family: var(--font-display); font-size: var(--t-xl); letter-spacing: -0.04em; text-decoration: none; display: inline-flex; align-items: baseline; gap: 2px; }
+.wordmark span { color: var(--coral); }
+.header__nav { display: none; gap: var(--s4); margin-left: var(--s5); }
+.header__nav a { text-decoration: none; font-weight: 700; font-size: var(--t-md); padding-bottom: 2px; border-bottom: 2px solid transparent; }
+.header__nav a:hover, .header__nav a[aria-current="page"] { border-bottom-color: var(--coral); }
+.header__spacer { flex: 1; }
+.header__action {
+  display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: var(--t-xs);
+  border: var(--border); border-radius: var(--r-pill); background: var(--white); padding: 6px var(--s3);
+  cursor: pointer; text-decoration: none; box-shadow: 3px 3px 0 var(--ink);
+}
+.header__action:hover { background: var(--butter); }
+.header__count { background: var(--coral); color: var(--white); border-radius: var(--r-pill); padding: 0 6px; font-size: 11px; }
+@media (min-width: 860px) { .header__nav { display: flex; } .header__menu { display: none; } }
+.menu-sheet { position: fixed; inset: 0; z-index: 80; background: rgba(25,17,20,0.55); display: grid; align-items: start; }
+.menu-sheet[hidden] { display: none; }
+.menu-sheet__panel { background: var(--bg); border-bottom: var(--border); padding: var(--s5); display: grid; gap: var(--s3); box-shadow: var(--shadow-hard); }
+.menu-sheet__panel a { text-decoration: none; font-family: var(--font-display); font-size: var(--t-2xl); }

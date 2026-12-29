@@ -1,0 +1,33 @@
+name: smoke
+
+# Every push: the data gate, then a real boot on the catalogue on disk.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Data gate
+        env:
+          PEACH_MIN_SCENES: "100"
+        run: python3 tools/check_data.py
+
+      - name: Server matrix
+        run: bash scripts/smoke.sh
