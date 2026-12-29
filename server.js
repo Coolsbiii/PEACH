@@ -614,10 +614,13 @@ function serveFile(res, baseDir, relPath) {
   }
   if (!stat.isFile()) return false;
   const ext = path.extname(file).toLowerCase();
+  // Code is revalidated every load: the site changes often and a stale cached
+  // module graph is a blank page on iOS. Fonts and images can sit in the cache.
+  const immutable = ['.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.woff2', '.ttf'].includes(ext);
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
     'Content-Length': stat.size,
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    'Cache-Control': immutable ? 'public, max-age=86400' : 'no-cache',
   });
   fs.createReadStream(file).pipe(res);
   return true;
