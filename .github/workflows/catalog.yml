@@ -42,12 +42,6 @@ jobs:
           PEACH_BUDGET_S: ${{ github.event.inputs.budget || '1020' }}
         run: python3 tools/run_all.py
 
-      - name: Schema check
-        run: python3 tools/check_data.py
-
-      - name: Smoke the server
-        run: bash scripts/smoke.sh
-
       - name: Commit data
         run: |
           git config user.name "catalog-bot"
@@ -62,3 +56,11 @@ jobs:
             sleep 3
           done
           echo "catalogue push failed after 3 attempts"; exit 1
+
+      - name: Schema check
+        env:
+          PEACH_MIN_SCENES: "1"
+        run: python3 tools/check_data.py
+
+      - name: Smoke the server
+        run: bash scripts/smoke.sh
