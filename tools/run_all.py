@@ -30,7 +30,7 @@ STATE_FILE = os.path.join(DATA_DIR, "crawl-state.json")
 ROSTER_FILE = os.path.join(TOOLS_DIR, "roster.txt")
 
 BUDGET_S = float(os.environ.get("PEACH_BUDGET_S", "1020"))
-VERIFY_SHARE = 0.25          # the tail of the run belongs to stream probes
+VERIFY_SHARE = 0.45          # the tail of the run belongs to stream probes
 SAVE_EVERY = 5               # performers between checkpoints; a killed run keeps its finds
 MAX_SCENES = 8000            # catalogue ceiling, keeps scenes.json and boot RAM bounded
 FLOOR_SECONDS = match.RUNTIME_FLOOR_S

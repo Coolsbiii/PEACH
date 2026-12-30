@@ -10,7 +10,7 @@ import time
 import resolve
 import util
 
-MAX_PROBES_PER_RUN = 80
+MAX_PROBES_PER_RUN = 240
 BATCH = 16              # probes per pooled round — bounded concurrency, bounded memory
 MISS_LIMIT = 2          # consecutive misses before the scene leaves the live index
 
@@ -65,10 +65,17 @@ def _is_dead(scene):
 
 
 def _verify_key(scene):
+    """Never-verified first, then anything that already missed once, then the oldest proof.
+
+    A scene that missed last run is re-probed straight away, so a dead source costs
+    a day of the rotation rather than hoarding a second chance at the back of the queue.
+    """
     verified = scene.get("verified") or {}
     if not verified.get("at"):
         return (0, "")
-    return (1, verified.get("at", ""))
+    if int(verified.get("misses") or 0) > 0:
+        return (1, verified.get("at", ""))
+    return (2, verified.get("at", ""))
 
 
 def _now():
