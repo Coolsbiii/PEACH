@@ -12,7 +12,7 @@ import net
 import util
 
 CARD_SPLIT = '<div class="video-preview-screen video-item'
-MAX_PAGES = 2
+MAX_PAGES = 3           # a roster sweep stays inside its budget at this depth
 SLEEP_S = 0.15
 BLOCK_CHARS = 8000
 HREF_RE = re.compile(r'href="([^"]*?/video/[^"]+)"')

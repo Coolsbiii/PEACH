@@ -11,6 +11,9 @@ MAX_PAGES = 2
 def search(name, variants=()):
     slug = util.slugify(name)
     out = _listing(f"{SITE}/search/{slug}/thirty-all-min/", by_model=False)
+    # The unfiltered model page carries older long scenes the 30+ listing never shows;
+    # the runtime floor drops anything short at the boundary.
+    out += _listing(f"{SITE}/models/{slug}/", by_model=True)
     out += _listing(f"{SITE}/models/{slug}/thirty-all-min/", by_model=True)
     return _dedupe(out)
 
