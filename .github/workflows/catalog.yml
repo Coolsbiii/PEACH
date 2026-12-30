@@ -9,7 +9,7 @@ on:
     inputs:
       budget:
         description: "crawl budget in seconds"
-        default: "1020"
+        default: "900"
   push:
     branches: [main]
     paths:
@@ -26,7 +26,7 @@ concurrency:
 jobs:
   catalog:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +39,7 @@ jobs:
 
       - name: Crawl and verify
         env:
-          PEACH_BUDGET_S: ${{ github.event.inputs.budget || '1020' }}
+          PEACH_BUDGET_S: ${{ github.event.inputs.budget || '900' }}
         run: python3 tools/run_all.py
 
       - name: Commit data

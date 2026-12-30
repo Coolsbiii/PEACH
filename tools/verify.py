@@ -10,8 +10,8 @@ import time
 import resolve
 import util
 
-MAX_PROBES_PER_RUN = 120
-BATCH = 12              # probes per pooled round — bounded concurrency, bounded memory
+MAX_PROBES_PER_RUN = 80
+BATCH = 16              # probes per pooled round — bounded concurrency, bounded memory
 MISS_LIMIT = 2          # consecutive misses before the scene leaves the live index
 
 

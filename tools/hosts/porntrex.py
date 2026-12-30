@@ -16,8 +16,6 @@ MAX_PAGES = 2
 def search(name, variants=()):
     slug = util.slugify(name)
     out = _listing(f"{SITE}/search/{slug}/thirty-all-min/", by_model=False)
-    if not out:
-        out = _listing(f"{SITE}/search/{urllib.parse.quote_plus(name)}/thirty-all-min/", by_model=False)
     out += _listing(f"{SITE}/models/{slug}/", by_model=True)
     return _dedupe(out)
 
