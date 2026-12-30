@@ -9,7 +9,7 @@ import re
 import util
 
 RUNTIME_FLOOR_S = 1200
-HOST_PRIORITY = {"ep": 0, "pt": 1, "fpo": 2, "fp": 3, "fl": 4}
+HOST_PRIORITY = {"pt": 0, "fpo": 1, "fp": 2, "ep": 3, "fl": 4}
 MAX_SOURCES = 6
 MAX_SOURCES_PER_HOST = 2
 DUR_TOLERANCE_S = 5     # same file re-encoded: the runtime does not move more than this

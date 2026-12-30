@@ -56,8 +56,13 @@ def extract_kvs(html):
 
 
 def extract_eporner(html):
+    """Eporner's player MP4 (JSON-LD contentUrl) first, its /dload/ links second."""
+    text = html or ""
+    content = re.search(r'"contentUrl"\s*:\s*"([^"]+)"', text)
+    if content and content.group(1).startswith("http"):
+        return content.group(1).replace("\\/", "/")
     best = {}
-    for found in EPORNER_RE.finditer(html or ""):
+    for found in EPORNER_RE.finditer(text):
         if found.group(2):
             continue  # skip the av1 variant
         quality = int(found.group(1).rsplit("-", 1)[-1][:-1])

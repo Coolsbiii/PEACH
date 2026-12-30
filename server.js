@@ -253,12 +253,17 @@ function extractKvsVideo(html) {
   return null;
 }
 
-// Eporner watch pages carry /dload/<vid>/<quality>/<fid>-<quality>p.mp4 links.
-function extractEpornerDload(html) {
+// Eporner prints its player MP4 as contentUrl in the page's JSON-LD; the /dload/
+// links are the download endpoint and now answer with a login page for most videos,
+// so they are the fallback rather than the first choice.
+function extractEpornerVideo(html) {
+  const text = String(html || '');
+  const content = text.match(/"contentUrl"\s*:\s*"([^"]+)"/);
+  if (content && /^https?:\/\//.test(content[1])) return content[1].replace(/\\\//g, '/');
   const linkRe = /(?:https?:\/\/(?:www\.)?eporner\.com)?(\/dload\/[A-Za-z0-9]+\/\d+\/\d+-\d+p)(-av1)?\.mp4/g;
   const found = new Map();
   let m;
-  while ((m = linkRe.exec(String(html || '')))) {
+  while ((m = linkRe.exec(text))) {
     if (m[2]) continue; // skip the av1 variant
     const q = Number(m[1].match(/-(\d+)p$/)[1]);
     if (!found.has(q)) found.set(q, `https://www.eporner.com${m[1]}.mp4`);
@@ -277,7 +282,7 @@ async function resolveSource(source) {
   if (!pageUrl) return null;
   if (cfg.kind === 'ep') {
     const html = await fetchText(pageUrl, cfg.referer);
-    return extractEpornerDload(html);
+    return extractEpornerVideo(html);
   }
   // kvs
   const html = await fetchText(pageUrl, cfg.referer);
@@ -666,6 +671,14 @@ function buildSitemap(origin) {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
+function hostCounts() {
+  const counts = {};
+  for (const scene of catalogue.scenes) {
+    for (const s of scene.sources) counts[s.name] = (counts[s.name] || 0) + 1;
+  }
+  return counts;
+}
+
 function diagPayload() {
   let status = null;
   try {
@@ -682,6 +695,7 @@ function diagPayload() {
     loadError: catalogue.loadError || null,
     activeStreams,
     reports: reportCount(),
+    sourcesByHost: hostCounts(),
     lastCrawl: status ? { at: status.generated || '', hosts: status.hosts || {}, notes: status.notes || [] } : null,
   };
 }
