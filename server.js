@@ -415,10 +415,18 @@ async function probeScene(res, scene) {
     const r = await followSigned(entry.url, entry.referer || HOSTS[entry.host].referer, 'bytes=0-1023', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
     const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
     const bytes = Number(r.headers.get('content-length') || 0);
-    if (r.body) r.body.cancel().catch(() => {});
     // A tube can answer 200 with its own HTML when the file is gone: only video counts.
     const ok = (r.status === 200 || r.status === 206) && /video/i.test(mime);
-    return json(res, 200, { ok, status: r.status, mime, bytes });
+    let sample = '';
+    if (!ok && r.body) {
+      try {
+        const text = await r.text();
+        sample = text.replace(/\s+/g, ' ').slice(0, 240); // why it failed, for diag and probe
+      } catch { /* a dead body is the answer already */ }
+    } else if (r.body) {
+      r.body.cancel().catch(() => {});
+    }
+    return json(res, 200, { ok, status: r.status, mime, bytes, sample });
   } catch (err) {
     return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, error: err.message });
   }
