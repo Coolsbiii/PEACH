@@ -63,7 +63,11 @@ SPA paths served by the shell: `/`, `/scenes`, `/watch/:slug`, `/models`, `/mode
    performer's name or an alias printed in a title (case/diacritic-insensitive). A host model
    page credits its performer without needing the name in the title.
 2. `tools/hosts/*.py` — one module per host, `search(name, variants)`. Every listing is
-   bounded (max pages per performer) and every fetch is size-gated.
+   bounded (max pages per performer) and every fetch is size-gated. Live hosts: `porntrex`,
+   `fpo`, `faplane` (KVS card parser in `hosts/kvs.py`). `eporner` and `fullporner` stay in the
+   tree as discovery modules but are not crawled: eporner's `/dload/` links now redirect to
+   `/login` and its CDN answers 403 to datacenter IPs, and fullporner only ever gave a player
+   iframe — `STREAM_HOSTS` in `tools/run_all.py` is the list of hosts that actually stream.
 3. `tools/match.py` — the lane gate. Refuses a scene under `RUNTIME_FLOOR_S` (1200 s), a
    compilation title, or a scene with no credited performer. Merges duplicates: same runtime
    (±5 s) and token Jaccard >= 0.82 means one canonical scene with several sources.
