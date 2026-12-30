@@ -243,26 +243,25 @@ function absolutise(u) {
 }
 
 // KVS tubes (porntrex, fpo, faplane) print their mp4 URLs in the player's flashvars.
-function extractKvsVideo(html) {
+function extractKvsList(html) {
   const text = String(html || '').replace(/\\\//g, '/');
-  const grab = (name) => {
-    const m = text.match(new RegExp(`${name}\\s*:\\s*'([^']+)'`));
-    return m ? absolutise(m[1]) : null;
-  };
+  const out = [];
   for (const name of ['video_alt_url3', 'video_alt_url2', 'video_alt_url', 'video_url']) {
-    const u = grab(name);
-    if (u && /^https?:\/\//i.test(u)) return u;
+    const m = text.match(new RegExp(`${name}\\s*:\\s*'([^']+)'`));
+    const u = m ? absolutise(m[1]) : null;
+    if (u && /^https?:\/\//i.test(u) && !out.includes(u)) out.push(u);
   }
-  return null;
+  return out;
 }
 
 // Eporner prints its player MP4 as contentUrl in the page's JSON-LD; the /dload/
 // links are the download endpoint and now answer with a login page for most videos,
 // so they are the fallback rather than the first choice.
-function extractEpornerVideo(html) {
+function extractEpornerList(html) {
   const text = String(html || '');
+  const out = [];
   const content = text.match(/"contentUrl"\s*:\s*"([^"]+)"/);
-  if (content && /^https?:\/\//.test(content[1])) return content[1].replace(/\\\//g, '/');
+  if (content && /^https?:\/\//.test(content[1])) out.push(content[1].replace(/\\\//g, '/'));
   const linkRe = /(?:https?:\/\/(?:www\.)?eporner\.com)?(\/dload\/[A-Za-z0-9]+\/\d+\/\d+-\d+p)(-av1)?\.mp4/g;
   const found = new Map();
   let m;
@@ -271,35 +270,38 @@ function extractEpornerVideo(html) {
     const q = Number(m[1].match(/-(\d+)p$/)[1]);
     if (!found.has(q)) found.set(q, `https://www.eporner.com${m[1]}.mp4`);
   }
-  for (const q of [1080, 720, 480, 360, 240]) if (found.has(q)) return found.get(q);
-  return found.size ? [...found.values()][0] : null;
+  for (const q of [1080, 720, 480, 360, 240]) if (found.has(q)) out.push(found.get(q));
+  for (const url of found.values()) if (!out.includes(url)) out.push(url);
+  return out;
 }
 
-const resolveCache = new Map(); // sceneId -> { url, host, at }
+const resolveCache = new Map(); // sceneId -> { urls, host, referer, at }
 
+// Every mp4 the player could give us, best first. A tube sometimes hands back a
+// premium-only or expired variant, so the caller walks the list.
 async function resolveSource(source) {
   const cfg = HOSTS[source.host];
-  if (!cfg) return null;
-  if (cfg.kind === 'embed') return null;
+  if (!cfg) return [];
+  if (cfg.kind === 'embed') return [];
   const pageUrl = source.page || source.embed;
-  if (!pageUrl) return null;
+  if (!pageUrl) return [];
   if (cfg.kind === 'ep') {
     const html = await fetchText(pageUrl, cfg.referer);
-    return extractEpornerVideo(html);
+    return extractEpornerList(html);
   }
   // kvs
   const html = await fetchText(pageUrl, cfg.referer);
-  const direct = extractKvsVideo(html);
-  if (direct) return direct;
+  const direct = extractKvsList(html);
+  if (direct.length) return direct;
   if (source.embed) {
     // KVS watch pages sometimes serve the site shell; the embed carries the flashvars.
     const embedHtml = await fetchText(source.embed, cfg.referer);
-    return extractKvsVideo(embedHtml);
+    return extractKvsList(embedHtml);
   }
-  return null;
+  return [];
 }
 
-// Resolve the first source that yields a direct MP4; remember it for RESOLVE_TTL_MS.
+// Resolve the first source that yields direct MP4 candidates; remember it for RESOLVE_TTL_MS.
 async function resolveScene(scene) {
   const cached = resolveCache.get(scene.id);
   if (cached && Date.now() - cached.at < CFG.RESOLVE_TTL_MS) return cached;
@@ -307,10 +309,10 @@ async function resolveScene(scene) {
   for (const source of scene.sources) {
     if (source.kind === 'embed') continue;
     try {
-      const url = await resolveSource(source);
-      if (url) {
+      const urls = await resolveSource(source);
+      if (urls.length) {
         // The CDN wants the video's own page as the referer, not the site root.
-        entry = { url, host: source.host, referer: source.page || HOSTS[source.host].referer, at: Date.now() };
+        entry = { urls, host: source.host, referer: source.page || HOSTS[source.host].referer, at: Date.now() };
         break;
       }
     } catch (err) {
@@ -370,20 +372,10 @@ async function pipeStream(req, res, scene) {
   }
   const referer = entry.referer || HOSTS[entry.host].referer;
   const range = req.headers.range || 'bytes=0-';
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), CFG.HEADERS_TIMEOUT_MS);
-  let upstream;
-  try {
-    upstream = await followSigned(entry.url, referer, range, controller.signal);
-  } catch (err) {
-    clearTimeout(timer);
-    console.error(`[stream] ${scene.slug}: ${err.message}`);
-    return json(res, 502, { ok: false, error: err.message, embed: embed ? embed.embed : '' });
-  }
-  clearTimeout(timer);
-  if (!upstream.ok || !upstream.body) {
+  const upstream = await firstVideo(entry.urls, referer, range);
+  if (!upstream) {
     resolveCache.delete(scene.id);
-    return json(res, 502, { ok: false, error: `upstream ${upstream.status}`, embed: embed ? embed.embed : '' });
+    return json(res, 502, { ok: false, error: 'upstream gave no video', embed: embed ? embed.embed : '' });
   }
   // Some CDNs join two content-types ("video/mp4, application/octet-stream") and
   // iOS video rejects that, so keep only the first one.
@@ -408,25 +400,51 @@ async function pipeStream(req, res, scene) {
   nodeStream.pipe(res);
 }
 
+// Walk the candidate URLs until one answers with video bytes. A tube will happily
+// return its own HTML for a premium-only or expired variant.
+async function firstVideo(urls, referer, range) {
+  for (const url of urls) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CFG.HEADERS_TIMEOUT_MS);
+    try {
+      const r = await followSigned(url, referer, range, controller.signal);
+      clearTimeout(timer);
+      const type = (r.headers.get('content-type') || '').split(',')[0].trim();
+      if (r.ok && r.body && (/video/i.test(type) || r.status === 206)) return r;
+      if (r.body) r.body.cancel().catch(() => {});
+    } catch (err) {
+      clearTimeout(timer);
+      console.error(`[stream] ${url.slice(0, 80)}: ${err.message}`);
+    }
+  }
+  return null;
+}
+
 async function probeScene(res, scene) {
   try {
     const entry = await resolveScene(scene);
     if (!entry) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0 });
-    const r = await followSigned(entry.url, entry.referer || HOSTS[entry.host].referer, 'bytes=0-1023', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
-    const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
-    const bytes = Number(r.headers.get('content-length') || 0);
-    // A tube can answer 200 with its own HTML when the file is gone: only video counts.
-    const ok = (r.status === 200 || r.status === 206) && /video/i.test(mime);
-    let sample = '';
-    if (!ok && r.body) {
-      try {
-        const text = await r.text();
-        sample = text.replace(/\s+/g, ' ').slice(0, 240); // why it failed, for diag and probe
-      } catch { /* a dead body is the answer already */ }
-    } else if (r.body) {
-      r.body.cancel().catch(() => {});
+    const referer = entry.referer || HOSTS[entry.host].referer;
+    let last = { ok: false, status: 0, mime: '', bytes: 0, sample: '' };
+    for (const url of entry.urls) {
+      const r = await followSigned(url, referer, 'bytes=0-1023', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
+      const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
+      const bytes = Number(r.headers.get('content-length') || 0);
+      // A tube can answer 200 with its own HTML when the file is gone: only video counts.
+      const ok = (r.status === 200 || r.status === 206) && /video/i.test(mime);
+      let sample = '';
+      if (!ok && r.body) {
+        try {
+          sample = (await r.text()).replace(/\s+/g, ' ').slice(0, 240); // why it failed, for diag
+        } catch { /* a dead body is the answer already */ }
+      } else if (r.body) {
+        r.body.cancel().catch(() => {});
+      }
+      last = { ok, status: r.status, mime, bytes, sample };
+      if (ok) break;
     }
-    return json(res, 200, { ok, status: r.status, mime, bytes, sample });
+    if (!last.ok) resolveCache.delete(scene.id); // the next request re-resolves fresh hashes
+    return json(res, 200, last);
   } catch (err) {
     return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, error: err.message });
   }
