@@ -367,8 +367,8 @@ async function pipeStream(req, res, scene) {
   const embed = scene.sources.find((s) => s.embed) || null;
   const range = req.headers.range || 'bytes=0-';
   const found = await resolveAndFetch(scene, range);
-  if (!found) {
-    return json(res, 502, { ok: false, error: 'no stream', embed: embed ? embed.embed : '', host: embed ? embed.host : '' });
+  if (!found.upstream) {
+    return json(res, 502, { ok: false, error: 'no stream', seen: found.seen, embed: embed ? embed.embed : '', host: embed ? embed.host : '' });
   }
   const upstream = found.upstream;
   // Some CDNs join two content-types ("video/mp4, application/octet-stream") and
@@ -395,8 +395,10 @@ async function pipeStream(req, res, scene) {
 }
 
 // Walk the candidate URLs until one answers with video bytes. A tube will happily
-// return its own HTML for a premium-only or expired variant.
-async function firstVideo(urls, referer, range) {
+// return its own HTML for a premium-only or expired variant, so nothing here throws:
+// one dead candidate is the next candidate's turn. `seen` records what each answered
+// so a 502 can say why.
+async function firstVideo(urls, referer, range, seen) {
   for (const url of urls) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CFG.HEADERS_TIMEOUT_MS);
@@ -404,10 +406,13 @@ async function firstVideo(urls, referer, range) {
       const r = await followSigned(url, referer, range, controller.signal);
       clearTimeout(timer);
       const type = (r.headers.get('content-type') || '').split(',')[0].trim();
-      if (r.ok && r.body && (/video/i.test(type) || r.status === 206)) return r;
+      const usable = r.ok && r.body && (r.status === 206 || /video/i.test(type) || /octet-stream/i.test(type) || !type);
+      seen.push({ status: r.status, type });
+      if (usable) return r;
       if (r.body) r.body.cancel().catch(() => {});
     } catch (err) {
       clearTimeout(timer);
+      seen.push({ error: err.message });
       console.error(`[stream] ${url.slice(0, 80)}: ${err.message}`);
     }
   }
@@ -417,21 +422,22 @@ async function firstVideo(urls, referer, range) {
 // Resolve, walk the candidates, and if the whole set is dead re-resolve once with
 // fresh hashes (KVS get_file links expire; a page load mints new ones).
 async function resolveAndFetch(scene, range) {
+  const seen = [];
   for (let pass = 0; pass < 2; pass += 1) {
     const entry = await resolveScene(scene);
-    if (!entry) return null;
+    if (!entry) return { upstream: null, seen };
     const referer = entry.referer || HOSTS[entry.host].referer;
-    const upstream = await firstVideo(entry.urls, referer, range);
-    if (upstream) return { upstream, entry };
+    const upstream = await firstVideo(entry.urls, referer, range, seen);
+    if (upstream) return { upstream, entry, seen };
     resolveCache.delete(scene.id);
   }
-  return null;
+  return { upstream: null, seen };
 }
 
 async function probeScene(res, scene) {
   try {
     const found = await resolveAndFetch(scene, 'bytes=0-1023');
-    if (!found) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, sample: 'no candidate answered with video' });
+    if (!found.upstream) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, seen: found.seen });
     const r = found.upstream;
     const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
     const bytes = Number(r.headers.get('content-length') || 0);
