@@ -79,7 +79,8 @@ function heroTile(scene) {
 }
 
 function midTile(scene, label, sub) {
-  return h('a', { class: 'tile tile--mid tile--media', href: `/watch/${scene.slug}` },
+  const cls = `tile tile--mid${scene.thumb ? ' tile--media' : ''}`;
+  return h('a', { class: cls, href: `/watch/${scene.slug}` },
     h('img', { src: scene.thumb || '', alt: '', loading: 'lazy', decoding: 'async', on: { error: (e) => { e.currentTarget.style.display = 'none'; } } }),
     h('div', { class: 'tile__body' },
       h('span', { class: 'tile__meta', text: `${label.toUpperCase()} · ${sub}` }),
