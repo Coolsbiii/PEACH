@@ -10,8 +10,8 @@ import time
 import resolve
 import util
 
-MAX_PROBES_PER_RUN = 240
-BATCH = 16              # probes per pooled round — bounded concurrency, bounded memory
+MAX_PROBES_PER_RUN = 600
+BATCH = 24              # probes per pooled round — bounded concurrency, bounded memory
 MISS_LIMIT = 2          # consecutive misses before the scene leaves the live index
 
 
@@ -23,7 +23,7 @@ def run(scenes, deadline, max_probes=MAX_PROBES_PER_RUN):
         if time.monotonic() > deadline:
             break
         batch = ordered[start:start + BATCH]
-        for scene, result in zip(batch, util.pool_map_safe(_probe_scene, batch, workers=4)):
+        for scene, result in zip(batch, util.pool_map_safe(_probe_scene, batch, workers=6)):
             if not isinstance(result, dict) or "ok" not in result:
                 result = {"ok": False, "status": 0, "mime": "", "bytes": 0}
             _record(scene, result, stats)

@@ -34,6 +34,10 @@ VERIFY_SHARE = 0.45          # the tail of the run belongs to stream probes
 SAVE_EVERY = 5               # performers between checkpoints; a killed run keeps its finds
 MAX_SCENES = 8000            # catalogue ceiling, keeps scenes.json and boot RAM bounded
 FLOOR_SECONDS = match.RUNTIME_FLOOR_S
+# Hosts whose MP4 actually streams from the server's egress. Eporner's CDN answers
+# 403 to datacenter IPs and fullporner only ever gave a player iframe, so a scene
+# without one of these has nothing to pipe and is not published.
+STREAM_HOSTS = {"pt", "fpo", "fp"}
 
 
 def main():
@@ -113,7 +117,7 @@ def _publishable(scenes):
     used = set()
     for scene in scenes:
         sources = sorted(scene.get("sources", []), key=match.source_rank)[:match.MAX_SOURCES]
-        if not any(s.get("kind") == "mp4" for s in sources):
+        if not any(s.get("kind") == "mp4" and s.get("host") in STREAM_HOSTS for s in sources):
             continue
         scene["sources"] = sources
         scene["tags"] = scene.get("tags", [])[:12]

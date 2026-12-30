@@ -12,7 +12,7 @@ import importlib
 
 import util
 
-MODULES = ("eporner", "porntrex", "fpo", "faplane", "fullporner")
+MODULES = ("porntrex", "fpo", "faplane")
 HOST_WORKERS = 4            # hosts are independent: ask them in parallel, bounded
 
 
