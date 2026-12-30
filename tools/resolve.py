@@ -78,6 +78,7 @@ def probe(source):
     url = resolve(source)
     if not url:
         return {"ok": False, "status": 0, "mime": "", "bytes": 0}
-    result = net.probe(url, referer=HOSTS[source["host"]]["referer"])
+    referer = source.get("page") or HOSTS[source["host"]]["referer"]
+    result = net.probe(url, referer=referer)
     ok = result["status"] in (200, 206) and "video" in (result["mime"] or "")
     return {"ok": ok, **result}

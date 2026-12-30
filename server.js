@@ -306,7 +306,8 @@ async function resolveScene(scene) {
     try {
       const url = await resolveSource(source);
       if (url) {
-        entry = { url, host: source.host, at: Date.now() };
+        // The CDN wants the video's own page as the referer, not the site root.
+        entry = { url, host: source.host, referer: source.page || HOSTS[source.host].referer, at: Date.now() };
         break;
       }
     } catch (err) {
@@ -364,7 +365,7 @@ async function pipeStream(req, res, scene) {
     resolveCache.delete(scene.id);
     return json(res, 502, { ok: false, error: 'no stream', embed: embed ? embed.embed : '', host: embed ? embed.host : '' });
   }
-  const referer = HOSTS[entry.host].referer;
+  const referer = entry.referer || HOSTS[entry.host].referer;
   const range = req.headers.range || 'bytes=0-';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CFG.HEADERS_TIMEOUT_MS);
@@ -408,7 +409,7 @@ async function probeScene(res, scene) {
   try {
     const entry = await resolveScene(scene);
     if (!entry) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0 });
-    const r = await followSigned(entry.url, HOSTS[entry.host].referer, 'bytes=0-1', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
+    const r = await followSigned(entry.url, entry.referer || HOSTS[entry.host].referer, 'bytes=0-1', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
     const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
     const bytes = Number(r.headers.get('content-length') || 0);
     if (r.body) r.body.cancel().catch(() => {});
