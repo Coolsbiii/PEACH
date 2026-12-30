@@ -9,7 +9,9 @@ import { navigate } from '../router.js';
 
 const SAVE_EVERY_MS = 5000;
 const SEEK_STEP_S = 5;
-const STREAM_START_TIMEOUT_MS = 15000;
+// Resolving a tube page and reaching its CDN can take several seconds; a stream that
+// has not started after this long is dead, not slow.
+const STREAM_START_TIMEOUT_MS = 25000;
 
 export async function render(ctx) {
   const slug = ctx.params[0];
