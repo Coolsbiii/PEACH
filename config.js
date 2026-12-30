@@ -22,7 +22,7 @@ module.exports = {
   MAX_UPSTREAM_BYTES: 256 * 1024,
 
   // A resolved MP4 URL is signed and expires; cache it briefly, re-resolve on miss.
-  RESOLVE_TTL_MS: 10 * 60 * 1000,
+  RESOLVE_TTL_MS: 3 * 60 * 1000,
   // Backpressure ceiling: more pipes than this on 512 MiB starves every one of them.
   MAX_CONCURRENT_STREAMS: 8,
 

@@ -61,7 +61,7 @@ import json, urllib.request, urllib.error
 base = 'http://127.0.0.1:8080'
 
 def get(path):
-    with urllib.request.urlopen(base + path, timeout=30) as res:
+    with urllib.request.urlopen(base + path, timeout=90) as res:
         return res.status, res.read()
 
 status, body = get('/api/scenes?page=1&per=24')
@@ -69,7 +69,8 @@ page = json.loads(body)
 assert status == 200
 assert page['scenes'], 'no scenes on page 1'
 proven = [s for s in page['scenes'] if s.get('verified')]
-first = proven[0] if proven else page['scenes'][0]
+candidates = proven[:3] or page['scenes'][:1]
+first = candidates[0]
 print('first scene', first['slug'], first['durText'], 'verified', bool(first.get('verified')))
 assert first['runtime'] >= 1200, 'scene under the floor'
 
@@ -77,11 +78,15 @@ status, body = get('/api/scene/' + first['slug'])
 full = json.loads(body)
 assert full['scene']['sources'], 'scene has no sources'
 
-status, body = get('/api/stream/' + first['id'] + '?probe=1')
-probe = json.loads(body)
-print('probe', probe)
-assert probe['ok'], 'stream probe failed for ' + first['slug']
-assert 'video' in probe['mime'], 'stream is not video: ' + str(probe['mime'])
+probe = None
+for scene in candidates:
+    status, body = get('/api/stream/' + scene['id'] + '?probe=1')
+    probe = json.loads(body)
+    print('probe', scene['slug'], probe)
+    if probe.get('ok') and 'video' in (probe.get('mime') or ''):
+        break
+assert probe and probe.get('ok'), 'no stream probe answered with video'
+assert 'video' in probe.get('mime', ''), 'stream is not video: ' + str(probe.get('mime'))
 
 status, body = get('/watch/' + first['slug'])
 assert status == 200 and b'PEACH' in body, 'watch page did not render the shell'

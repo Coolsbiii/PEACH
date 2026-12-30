@@ -364,19 +364,13 @@ async function handleStream(req, res, scene, query) {
 }
 
 async function pipeStream(req, res, scene) {
-  const entry = await resolveScene(scene);
   const embed = scene.sources.find((s) => s.embed) || null;
-  if (!entry) {
-    resolveCache.delete(scene.id);
+  const range = req.headers.range || 'bytes=0-';
+  const found = await resolveAndFetch(scene, range);
+  if (!found) {
     return json(res, 502, { ok: false, error: 'no stream', embed: embed ? embed.embed : '', host: embed ? embed.host : '' });
   }
-  const referer = entry.referer || HOSTS[entry.host].referer;
-  const range = req.headers.range || 'bytes=0-';
-  const upstream = await firstVideo(entry.urls, referer, range);
-  if (!upstream) {
-    resolveCache.delete(scene.id);
-    return json(res, 502, { ok: false, error: 'upstream gave no video', embed: embed ? embed.embed : '' });
-  }
+  const upstream = found.upstream;
   // Some CDNs join two content-types ("video/mp4, application/octet-stream") and
   // iOS video rejects that, so keep only the first one.
   const rawType = (upstream.headers.get('content-type') || 'video/mp4').split(',')[0].trim();
@@ -420,31 +414,29 @@ async function firstVideo(urls, referer, range) {
   return null;
 }
 
+// Resolve, walk the candidates, and if the whole set is dead re-resolve once with
+// fresh hashes (KVS get_file links expire; a page load mints new ones).
+async function resolveAndFetch(scene, range) {
+  for (let pass = 0; pass < 2; pass += 1) {
+    const entry = await resolveScene(scene);
+    if (!entry) return null;
+    const referer = entry.referer || HOSTS[entry.host].referer;
+    const upstream = await firstVideo(entry.urls, referer, range);
+    if (upstream) return { upstream, entry };
+    resolveCache.delete(scene.id);
+  }
+  return null;
+}
+
 async function probeScene(res, scene) {
   try {
-    const entry = await resolveScene(scene);
-    if (!entry) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0 });
-    const referer = entry.referer || HOSTS[entry.host].referer;
-    let last = { ok: false, status: 0, mime: '', bytes: 0, sample: '' };
-    for (const url of entry.urls) {
-      const r = await followSigned(url, referer, 'bytes=0-1023', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
-      const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
-      const bytes = Number(r.headers.get('content-length') || 0);
-      // A tube can answer 200 with its own HTML when the file is gone: only video counts.
-      const ok = (r.status === 200 || r.status === 206) && /video/i.test(mime);
-      let sample = '';
-      if (!ok && r.body) {
-        try {
-          sample = (await r.text()).replace(/\s+/g, ' ').slice(0, 240); // why it failed, for diag
-        } catch { /* a dead body is the answer already */ }
-      } else if (r.body) {
-        r.body.cancel().catch(() => {});
-      }
-      last = { ok, status: r.status, mime, bytes, sample };
-      if (ok) break;
-    }
-    if (!last.ok) resolveCache.delete(scene.id); // the next request re-resolves fresh hashes
-    return json(res, 200, last);
+    const found = await resolveAndFetch(scene, 'bytes=0-1023');
+    if (!found) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, sample: 'no candidate answered with video' });
+    const r = found.upstream;
+    const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
+    const bytes = Number(r.headers.get('content-length') || 0);
+    if (r.body) r.body.cancel().catch(() => {});
+    return json(res, 200, { ok: true, status: r.status, mime, bytes, host: found.entry.host });
   } catch (err) {
     return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, error: err.message });
   }
