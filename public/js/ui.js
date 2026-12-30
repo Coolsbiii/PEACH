@@ -14,9 +14,10 @@ export function toast(message) {
 }
 
 export function card(scene) {
-  const badge = scene.runtime >= 3600
-    ? h('span', { class: 'card__badge', text: '60+ MIN' })
-    : (scene.fresh ? h('span', { class: 'card__badge card__badge--new', text: 'NEW DROP' }) : null);
+  // One sticker per card: the newest drops wear NEW DROP, the rest get the 60+ sticker.
+  const badge = scene.fresh
+    ? h('span', { class: 'card__badge card__badge--new', text: 'NEW DROP' })
+    : (scene.runtime >= 3600 ? h('span', { class: 'card__badge', text: '60+ MIN' }) : null);
   const img = h('img', {
     src: scene.thumb || '', alt: '', loading: 'lazy', decoding: 'async', width: '320', height: '200',
     on: { error: (e) => { e.currentTarget.style.opacity = '0'; } },

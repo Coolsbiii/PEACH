@@ -124,7 +124,10 @@ export async function render(ctx) {
     ? h('section', { class: 'rail', 'aria-label': 'Up next' },
       h('h2', { text: 'Up next' }),
       related.map((item) => h('a', { class: 'rail__item', href: `/watch/${item.slug}` },
-        h('img', { src: item.thumb || '', alt: '', loading: 'lazy', decoding: 'async' }),
+        h('img', {
+          src: item.thumb || '', alt: '', loading: 'lazy', decoding: 'async',
+          on: { error: (e) => { e.currentTarget.style.visibility = 'hidden'; } },
+        }),
         h('span', null, h('strong', { text: item.title }), h('span', { text: item.durText })),
       )))
     : h('div', null);

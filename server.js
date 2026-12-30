@@ -196,11 +196,14 @@ function json(res, status, body, extra) {
 }
 
 function svgPlaceholder(res) {
-  res.writeHead(302, {
-    Location: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(PLACEHOLDER_SVG)}`,
+  // Served straight out as 200 rather than redirected: a data: redirect is a broken
+  // image in WebKit, and a broken image is worse than a peach tile.
+  res.writeHead(200, {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Content-Length': Buffer.byteLength(PLACEHOLDER_SVG),
     'Cache-Control': 'public, max-age=300',
   });
-  res.end();
+  res.end(PLACEHOLDER_SVG);
 }
 
 // ------------------------------------------------------------------ upstream
@@ -479,7 +482,11 @@ async function handleThumb(res, scene) {
   if (await serveCachedThumb(res, file)) return;
   try {
     const r = await fetch(scene.thumb, {
-      headers: { 'User-Agent': CFG.UA, Accept: 'image/*' },
+      // Picture CDNs hotlink-protect: ask with the tube's own page as the referer.
+      headers: {
+        'User-Agent': CFG.UA, Accept: 'image/*, */*;q=0.8',
+        Referer: new URL(scene.thumb).origin + '/',
+      },
       redirect: 'follow',
       signal: AbortSignal.timeout(CFG.THUMB_TIMEOUT_MS),
     });
