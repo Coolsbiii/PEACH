@@ -551,8 +551,11 @@ const DUR_BANDS = {
 
 function filterScenes(params) {
   const q = cleanText(params.get('q'), CFG.MAX_QUERY_LEN).toLowerCase();
-  const performer = slugify(params.get('performer') || '');
-  const tag = slugify(params.get('tag') || '');
+  // slugify('') falls back to 'scene', so only slugify when the filter is actually set.
+  const performerRaw = params.get('performer') || '';
+  const tagRaw = params.get('tag') || '';
+  const performer = performerRaw ? slugify(performerRaw) : '';
+  const tag = tagRaw ? slugify(tagRaw) : '';
   const dur = DUR_BANDS[params.get('dur') || ''] || null;
   const sort = params.get('sort') || 'new';
   let list = catalogue.scenes;
