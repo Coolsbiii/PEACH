@@ -363,9 +363,21 @@ async function handleStream(req, res, scene, query) {
   }
 }
 
+// A <video> element opens with `Range: bytes=0-` (open ended). Some tube CDNs answer
+// that with a slow or non-video response, so ask for the first chunk instead: the
+// browser sees the full length in Content-Range and walks the rest itself.
+const RANGE_CHUNK = 8 * 1024 * 1024;
+
+function boundedRange(range) {
+  const open = /^bytes=(\d+)-$/.exec(range || '');
+  if (!open) return range || 'bytes=0-';
+  const start = Number(open[1]);
+  return `bytes=${start}-${start + RANGE_CHUNK - 1}`;
+}
+
 async function pipeStream(req, res, scene) {
   const embed = scene.sources.find((s) => s.embed) || null;
-  const range = req.headers.range || 'bytes=0-';
+  const range = boundedRange(req.headers.range);
   const found = await resolveAndFetch(scene, range);
   if (!found.upstream) {
     return json(res, 502, { ok: false, error: 'no stream', seen: found.seen, embed: embed ? embed.embed : '', host: embed ? embed.host : '' });
