@@ -407,7 +407,9 @@ async function probeScene(res, scene) {
     const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
     const bytes = Number(r.headers.get('content-length') || 0);
     if (r.body) r.body.cancel().catch(() => {});
-    return json(res, 200, { ok: r.status === 200 || r.status === 206, status: r.status, mime, bytes });
+    // A tube can answer 200 with its own HTML when the file is gone: only video counts.
+    const ok = (r.status === 200 || r.status === 206) && /video/i.test(mime);
+    return json(res, 200, { ok, status: r.status, mime, bytes });
   } catch (err) {
     return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0, error: err.message });
   }
@@ -520,7 +522,7 @@ function fullScene(scene) {
     performers: scene.performers,
     tags: scene.tags,
     studio: scene.studio,
-    sources: scene.sources.map((s) => ({ host: s.host, name: s.name, kind: s.kind, quality: s.quality })),
+    sources: scene.sources.map((s) => ({ host: s.host, name: s.name, kind: s.kind, quality: s.quality, page: s.page })),
     stream: `/api/stream/${scene.id}`,
     verified: scene.verified || null,
   };

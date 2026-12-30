@@ -59,18 +59,42 @@ STUDIO_RULES = (
 )
 
 
+ACRONYMS = {"bbc": "BBC", "bwc": "BWC", "pawg": "PAWG", "pov": "POV", "dp": "DP", "milf": "MILF",
+            "xxx": "XXX", "hd": "HD", "4k": "4K", "uhd": "UHD", "bdsm": "BDSM", "bbw": "BBW",
+            "latina": "Latina", "ebony": "Ebony", "ir": "IR", "pov": "POV", "pse": "PSE"}
+
+
 def clean_title(raw):
     """Host titles arrive with their own sites' shouting; keep the words, drop the noise."""
     text = re.sub(r"\s+", " ", str(raw or "")).strip()
     text = re.sub(r"\.(mp4|wmv|avi)$", "", text, flags=re.I)
     text = re.sub(r"^(?:www\.)?(?:eporner|porntrex|fpo|faplane|fullporner)\.\w+\s*[-–]\s*", "", text, flags=re.I)
     text = re.sub(r"^\s*[\[\(](?:hd|hq|4k|uhd|1080p|720p)[\]\)]\s*", "", text, flags=re.I)
+    text = re.sub(r"[_+]+", " ", text)
     text = re.sub(r"\s+", " ", text).strip(" -–|")
+    text = _fix_case(text)
+    text = _drop_stutter(text)
     if not text:
         text = "Scene"
-    if text == text.lower():
-        text = text[:1].upper() + text[1:]
     return text[:200]
+
+
+def _fix_case(text):
+    """URL slugs come in all lowercase or all caps; make them read like titles."""
+    if not text or (not text.isupper() and not text.islower()):
+        return text
+    words = [ACRONYMS.get(w.lower(), w[:1].upper() + w[1:].lower()) for w in text.split(" ")]
+    return " ".join(words)
+
+
+def _drop_stutter(text):
+    """'Nicole Aniston Nicole Aniston Becomes...' — a name the slug repeats twice."""
+    words = text.split(" ")
+    half = len(words) // 2
+    for n in range(min(half, 5), 0, -1):
+        if [w.lower() for w in words[:n]] == [w.lower() for w in words[n:2 * n]]:
+            return " ".join(words[n:]).strip() or text
+    return text
 
 
 def is_compilation(title):
