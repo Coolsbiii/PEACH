@@ -46,6 +46,7 @@ export async function renderScenes(ctx) {
     const href = urlFor(state);
     if (replace) window.history.replaceState({}, '', href);
     else window.history.pushState({}, '', href);
+    if (patch.page) window.scrollTo(0, 0); // a new page starts at the top of the grid
     load();
   }
 
@@ -245,7 +246,7 @@ export async function renderTags(ctx) {
 export async function renderTag(ctx) {
   const tag = ctx.params[0];
   const el = h('div', { class: 'wrap' });
-  el.appendChild(h('h1', { text: `#${tag.replace(/-/g, ' ')}` }));
+  el.appendChild(h('h1', { text: tag.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) }));
   const grid = h('div', { class: 'grid', style: { marginTop: '24px' } }, skeletons(8));
   const pager = h('div', { class: 'pager' });
   el.append(grid, pager);

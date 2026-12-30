@@ -16,9 +16,7 @@ export function toast(message) {
 export function card(scene) {
   const badge = scene.runtime >= 3600
     ? h('span', { class: 'card__badge', text: '60+ MIN' })
-    : (scene.addedAt && Date.now() - Date.parse(scene.addedAt) < 1000 * 60 * 60 * 72
-      ? h('span', { class: 'card__badge card__badge--new', text: 'NEW DROP' })
-      : null);
+    : (scene.fresh ? h('span', { class: 'card__badge card__badge--new', text: 'NEW DROP' }) : null);
   const img = h('img', {
     src: scene.thumb || '', alt: '', loading: 'lazy', decoding: 'async', width: '320', height: '200',
     on: { error: (e) => { e.currentTarget.style.opacity = '0'; } },

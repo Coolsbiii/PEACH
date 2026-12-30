@@ -54,7 +54,8 @@
 .stat-plaques { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s4) 0; }
 .stat-plaque {
   border: var(--border); border-radius: var(--r-ui); background: var(--mint);
-  box-shadow: 3px 3px 0 var(--ink); padding: var(--s3) var(--s4); text-align: center; min-width: 120px;
+  box-shadow: 3px 3px 0 var(--ink); padding: var(--s3) var(--s4); text-align: center;
+  min-width: 96px; flex: 1 1 96px;
 }
 .stat-plaque strong { display: block; font-family: var(--font-display); font-size: var(--t-2xl); line-height: 1; }
 .stat-plaque span { font-family: var(--font-mono); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.1em; }

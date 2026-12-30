@@ -69,7 +69,8 @@ function continueShelf() {
 function bento(scenes, longOnes, stats) {
   const pick = cakeOfTheDay(scenes.concat(longOnes));
   const longPick = longOnes[0] || scenes[0];
-  const newPick = scenes[1] || scenes[0];
+  // Never let a second tile repeat the Cake of the Day: the hero is the only place it appears above the fold.
+  const newPick = scenes.find((s) => s.slug !== pick.slug) || scenes[0];
   return h('section', { class: 'bento', 'aria-label': 'Featured' },
     heroTile(pick),
     midTile(longPick, 'Long & uncut', '60:00+'),

@@ -9,6 +9,7 @@ import { navigate } from '../router.js';
 
 const SAVE_EVERY_MS = 5000;
 const SEEK_STEP_S = 5;
+const STREAM_START_TIMEOUT_MS = 15000;
 
 export async function render(ctx) {
   const slug = ctx.params[0];
@@ -40,7 +41,7 @@ export async function render(ctx) {
   video.addEventListener('loadeddata', () => { spinner.hidden = true; });
   video.addEventListener('playing', () => { spinner.hidden = true; });
   video.addEventListener('waiting', () => { spinner.hidden = false; });
-  video.addEventListener('error', () => fallbackToMirror());
+  video.addEventListener('error', () => fail('That host did not answer. Try again in a moment.'));
 
   video.addEventListener('timeupdate', () => {
     const now = Date.now();
@@ -50,16 +51,29 @@ export async function render(ctx) {
   });
   video.addEventListener('ended', () => store.clearProgress(scene.slug));
 
-  function fallbackToMirror() {
-    if (mirrorTried) { spinner.hidden = true; return; }
-    mirrorTried = true;
-    const embed = scene.sources.find((s) => s.embed || s.kind === 'embed');
-    if (!embed) { spinner.hidden = true; return; }
-    toast('Switching to mirror');
-    const frame = h('iframe', { src: embed.embed || '', allowfullscreen: '', referrerpolicy: 'origin' });
-    frame.setAttribute('allowfullscreen', '');
-    theater.replaceChildren(frame);
-    cleanup.push(() => frame.remove());
+  // A player that never starts is a dead stream, not a slow one: say so instead of spinning forever.
+  const watchdog = setTimeout(() => {
+    if (video.readyState >= 1) return;
+    fail('The stream did not start. Refresh to try again.');
+  }, STREAM_START_TIMEOUT_MS);
+  cleanup.push(() => clearTimeout(watchdog));
+  video.addEventListener('loadedmetadata', () => clearTimeout(watchdog));
+
+  function fail(message) {
+    clearTimeout(watchdog);
+    if (mirrorTried) return;
+    const embed = scene.sources.find((s) => s.embed && s.kind === 'embed');
+    if (embed) {
+      mirrorTried = true;
+      toast('Switching to mirror');
+      const frame = h('iframe', { src: embed.embed, allowfullscreen: '', referrerpolicy: 'origin' });
+      frame.setAttribute('allowfullscreen', '');
+      theater.replaceChildren(frame);
+      cleanup.push(() => frame.remove());
+      return;
+    }
+    spinner.hidden = false;
+    spinner.replaceChildren(h('span', { text: message }));
   }
 
   const firstSource = scene.sources[0];

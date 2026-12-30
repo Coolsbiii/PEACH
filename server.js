@@ -33,6 +33,7 @@ const HOSTS = {
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FRESH_COUNT = 24; // how many newest scenes wear the NEW DROP sticker
 const PLACEHOLDER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">' +
   '<rect width="320" height="200" fill="#FFE3CF"/>' +
@@ -106,6 +107,8 @@ function loadCatalogue() {
     cat.bySlug.set(scene.slug, scene);
   }
   cat.scenes.sort((a, b) => (b.addedAt || '').localeCompare(a.addedAt || '') || (b.runtime || 0) - (a.runtime || 0));
+  // Only the newest handful carry the NEW DROP sticker: a badge on every card is noise.
+  cat.scenes.forEach((scene, index) => { scene.fresh = index < FRESH_COUNT; });
   buildDerived(cat);
   return cat;
 }
@@ -409,7 +412,7 @@ async function probeScene(res, scene) {
   try {
     const entry = await resolveScene(scene);
     if (!entry) return json(res, 200, { ok: false, status: 0, mime: '', bytes: 0 });
-    const r = await followSigned(entry.url, entry.referer || HOSTS[entry.host].referer, 'bytes=0-1', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
+    const r = await followSigned(entry.url, entry.referer || HOSTS[entry.host].referer, 'bytes=0-1023', AbortSignal.timeout(CFG.FETCH_TIMEOUT_MS));
     const mime = (r.headers.get('content-type') || '').split(',')[0].trim();
     const bytes = Number(r.headers.get('content-length') || 0);
     if (r.body) r.body.cancel().catch(() => {});
@@ -518,6 +521,7 @@ function cardOf(scene) {
     date: scene.date, addedAt: scene.addedAt, thumb: `/api/thumb/${scene.id}`,
     performers: scene.performers.slice(0, 4), tags: scene.tags.slice(0, 6),
     hosts: [...new Set(scene.sources.map((s) => s.name))],
+    fresh: Boolean(scene.fresh),
     verified: Boolean(scene.verified && scene.verified.status),
   };
 }
@@ -571,11 +575,19 @@ function filterScenes(params) {
   if (tag) list = list.filter((s) => s.tags.some((t) => slugify(t) === tag));
   if (dur) list = list.filter((s) => s.runtime >= dur[0] && s.runtime < dur[1]);
   if (q) {
-    list = list.filter((s) => s.title.toLowerCase().includes(q)
-      || s.performers.some((p) => p.name.toLowerCase().includes(q))
-      || s.tags.some((t) => t.toLowerCase().includes(q)));
+    list = list.filter((s) => matchesQuery(s.title, q)
+      || s.performers.some((p) => matchesQuery(p.name, q))
+      || s.tags.some((t) => matchesQuery(t, q)));
   }
   return sortScenes(list, sort);
+}
+
+// A search word must start a word in the title: "abella" finds Abella Danger,
+// not Isabella Nice. A query with a space is matched as a phrase.
+function matchesQuery(text, q) {
+  const hay = String(text || '').toLowerCase();
+  if (q.includes(' ')) return hay.includes(q);
+  return hay.split(/[^a-z0-9]+/).some((word) => word.startsWith(q));
 }
 
 function sortScenes(list, sort) {
@@ -753,9 +765,9 @@ async function route(req, res) {
   }
   if (pathname === '/api/tags') return json(res, 200, catalogue.tags.map((t) => ({ tag: slugify(t.tag), label: t.label, count: t.count })));
   if (pathname === '/api/random') {
-    if (!catalogue.scenes.length) return json(res, 200, { slug: '' });
+    if (!catalogue.scenes.length) return json(res, 404, { error: 'empty catalogue' });
     const pick = catalogue.scenes[crypto.randomInt(catalogue.scenes.length)];
-    return json(res, 302, { slug: pick.slug }, { Location: `/watch/${pick.slug}` });
+    return json(res, 200, { slug: pick.slug, id: pick.id });
   }
   if (pathname === '/api/models') {
     const q = cleanText(query.get('q'), CFG.MAX_QUERY_LEN).toLowerCase();

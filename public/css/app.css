@@ -56,6 +56,7 @@ main { display: block; min-height: 60vh; padding-bottom: var(--s8); }
 .tile:hover { transform: translate(-3px, -3px); box-shadow: var(--shadow-hard-lg); }
 .tile--hero { grid-column: span 4; grid-row: span 2; min-height: 340px; padding: var(--s6); color: var(--white); }
 /* Every picture tile gets an ink scrim so white display type stays readable over any frame. */
+.tile--media { background: var(--ink); } /* ink under the poster: the white type never sits on cream */
 .tile--media::after {
   content: ""; position: absolute; inset: 0;
   background: linear-gradient(180deg, rgba(25,17,20,0.05) 18%, rgba(25,17,20,0.88) 88%);
