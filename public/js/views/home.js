@@ -3,6 +3,7 @@
 import { h, money } from '../dom.js';
 import { api } from '../api.js';
 import { card, shelf, skeletons, marquee, modelCard, emptyState } from '../ui.js';
+import { store } from '../store.js';
 
 export async function render(ctx) {
   const el = h('div', { class: 'wrap' });
@@ -11,14 +12,15 @@ export async function render(ctx) {
   const restHost = h('div', null);
   el.appendChild(restHost);
 
-  let stats, fresh, longOnes, models, tags;
+  let stats, fresh, longOnes, models, tags, colours;
   try {
-    [stats, fresh, longOnes, models, tags] = await Promise.all([
+    [stats, fresh, longOnes, models, tags, colours] = await Promise.all([
       api('/api/stats', { signal: ctx.signal }),
       api('/api/scenes?sort=new&per=12', { signal: ctx.signal }),
       api('/api/scenes?dur=60-&per=10&sort=long', { signal: ctx.signal }),
       api('/api/models', { signal: ctx.signal }),
       api('/api/tags', { signal: ctx.signal }),
+      colourMix(ctx.signal),
     ]);
   } catch (err) {
     if (err && err.name === 'AbortError') return { el, title: '' };
@@ -33,15 +35,35 @@ export async function render(ctx) {
   }
 
   heroHost.replaceChildren(bento(scenes, longOnes.scenes || [], stats));
-  restHost.replaceChildren(
+  restHost.replaceChildren(...[
     marquee('FULL LENGTH · BIG ASS · ALL COLORS ·'),
+    continueShelf(),
     shelf('New drops', scenes.map(card), { href: '/scenes?sort=new' }),
     shelf('The 60+ club', (longOnes.scenes || []).map(card), { href: '/scenes?dur=60-' }),
+    shelf('All colors, all cake', colours.map(card), { href: '/scenes' }),
     shelf('PAWG hall of fame', (models || []).slice(0, 12).map(modelCard), { href: '/models' }),
     shelf('30+ min shelf', scenes.slice().sort((a, b) => b.runtime - a.runtime).slice(0, 10).map(card), { href: '/scenes?dur=30-45' }),
     tagWall(tags || []),
-  );
+  ].filter(Boolean));
   return { el, title: '' };
+}
+
+// One card per lane tag, interleaved so the shelf reads as a mix and not a ranking.
+async function colourMix(signal) {
+  const lanes = ['ebony', 'latina', 'asian', 'milf', 'thick'];
+  const pages = await Promise.all(lanes.map((tag) =>
+    api(`/api/scenes?tag=${tag}&per=2`, { signal }).catch(() => ({ scenes: [] }))));
+  const rows = pages.map((page) => page.scenes || []);
+  const mixed = [];
+  for (let i = 0; i < 2; i += 1) for (const row of rows) if (row[i]) mixed.push(row[i]);
+  return mixed;
+}
+
+function continueShelf() {
+  // Resume rail: only what was actually started, newest first, capped.
+  const started = store.history().filter((item) => store.progress(item.slug) > 40).slice(0, 10);
+  if (!started.length) return null;
+  return shelf('Continue watching', started.map((item) => card({ ...item, runtime: 0, performers: [] })), { href: '/history' });
 }
 
 function bento(scenes, longOnes, stats) {
