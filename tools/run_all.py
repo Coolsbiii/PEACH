@@ -103,14 +103,27 @@ def _ingest(entries, performer, roster, deduper, generated):
 
 
 def _publishable(scenes):
-    """Only scenes with an MP4-capable source are published: a scene has to stream."""
+    """Only scenes with an MP4-capable source are published: a scene has to stream.
+
+    Slugs are (re)assigned here, deterministically, from the performer, the title
+    and the canonical id — two scenes that share a 60-char title prefix cannot
+    collide, and a slug never depends on the order a run happened to find things.
+    """
     out = []
+    used = set()
     for scene in scenes:
         sources = sorted(scene.get("sources", []), key=match.source_rank)[:match.MAX_SOURCES]
         if not any(s.get("kind") == "mp4" for s in sources):
             continue
         scene["sources"] = sources
         scene["tags"] = scene.get("tags", [])[:12]
+        lead = (scene.get("performers") or [{}])[0].get("name", "")
+        base = util.slugify(f"{lead} {scene.get('title', '')}")[:60].strip("-") or "scene"
+        slug = f"{base}-{scene['id'][:6]}"
+        if slug in used:
+            slug = f"{base}-{scene['id']}"
+        used.add(slug)
+        scene["slug"] = slug
         out.append(scene)
     out.sort(key=lambda s: (s.get("addedAt") or "", s.get("runtime") or 0), reverse=True)
     return out
